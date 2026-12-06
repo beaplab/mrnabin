@@ -16,7 +16,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: beaplab/mrnabin
-          ref: 1ae5446a66065e77b3237dc4e6fe136a018a9c5e
+          ref: main
           path: mrnabin
 
       - name: Set up uv
