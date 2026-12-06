@@ -1,0 +1,86 @@
+name: Original MRNABin KLV - Diphylleia + Mantamonas
+
+on:
+  workflow_dispatch:
+
+jobs:
+  klv:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+
+    steps:
+      - name: Checkout research repository
+        uses: actions/checkout@v4
+
+      - name: Checkout original MRNABin
+        uses: actions/checkout@v4
+        with:
+          repository: beaplab/mrnabin
+          ref: main
+          path: mrnabin
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+      
+      - name: Download dataset release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p data
+          gh release download \
+            --repo "$GITHUB_REPOSITORY" \
+            --pattern "trimmed_assembled_transcriptomes_named.zip" \
+            --pattern "proteins_126_species.zip" \
+            --dir data
+
+      - name: Extract datasets
+        run: |
+          mkdir -p data/transcriptomes data/proteins
+          unzip -q data/trimmed_assembled_transcriptomes_named.zip -d data/transcriptomes
+          unzip -q data/proteins_126_species.zip -d data/proteins
+      
+      - name: Compare input and configuration checksums
+        working-directory: mrnabin
+        run: |
+          echo "=== TRANSCRIPTOME CHECKSUMS ==="
+          find ../data/transcriptomes -type f \
+            \( -iname '*EP00002*' -o -iname '*EP00003*' \) \
+            -exec sha256sum {} +
+
+          echo "=== PROTEIN CHECKSUMS ==="
+          find ../data/proteins -type f \
+            \( -iname '*EP00002*' -o -iname '*EP00003*' \) \
+            -exec sha256sum {} +
+
+          echo "=== CONFIGURATION CHECKSUMS ==="
+          sha256sum config/base_klv_config.yaml \
+            config/base_knn_config.yaml \
+            config/base_dbv_config.yaml
+
+      - name: Locate the four input FASTA files
+        run: |
+          find data/transcriptomes data/proteins -type f | grep -E 'EP0000[23].*\.fasta$' | head -30
+
+      - name: Prepare original MRNABin input directories
+        run: |
+          mkdir -p mrnabin/data/12417881/assembled_transcriptomes
+          mkdir -p mrnabin/data/12417881/proteins
+
+          find data/transcriptomes -type f -iname 'EP00002_Diphylleia_rotans*.fasta' -exec cp {} mrnabin/data/12417881/assembled_transcriptomes/EP00002_Diphylleia_rotans.fasta \;
+          find data/transcriptomes -type f -iname 'EP00003_Mantamonas_plastica*.fasta' -exec cp {} mrnabin/data/12417881/assembled_transcriptomes/EP00003_Mantamonas_plastica.fasta \;
+
+          find data/proteins -type f -iname 'EP00002_Diphylleia_rotans.fasta' -exec cp {} mrnabin/data/12417881/proteins/EP00002_Diphylleia_rotans.fasta \;
+          find data/proteins -type f -iname 'EP00003_Mantamonas_plastica.fasta' -exec cp {} mrnabin/data/12417881/proteins/EP00003_Mantamonas_plastica.fasta \;
+
+          test -s mrnabin/data/12417881/assembled_transcriptomes/EP00002_Diphylleia_rotans.fasta
+          test -s mrnabin/data/12417881/assembled_transcriptomes/EP00003_Mantamonas_plastica.fasta
+          test -s mrnabin/data/12417881/proteins/EP00002_Diphylleia_rotans.fasta
+          test -s mrnabin/data/12417881/proteins/EP00003_Mantamonas_plastica.fasta
+
+      - name: Install original MRNABin
+        working-directory: mrnabin
+        run: uv sync
+
+      - name: Run original KLV
+        working-directory: mrnabin
+        run: uv run scripts/run_binner.py klv 12417881 EP00002 EP00003 --no-shuffle
