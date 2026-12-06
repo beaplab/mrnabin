@@ -1,1 +1,12 @@
+name: KLV Binning Test
 
+on:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check workflow
+        run: echo "KLV binning workflow started successfully."
